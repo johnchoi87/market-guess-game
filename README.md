@@ -26,7 +26,7 @@ export GOOGLE_CLOUD_PROJECT=your-gcp-project-id
 python3 server.py
 ```
 
-인증에는 Application Default Credentials를 사용합니다. Vercel 운영 환경에서는 장기 서비스 계정 키보다 Vercel OIDC와 GCP Workload Identity Federation을 권장합니다. 설정값 예시는 `.env.example`에 있습니다.
+로컬 Firestore 인증에는 Application Default Credentials를 사용할 수 있습니다. Vercel 운영 환경에서는 요청의 OIDC 토큰을 GCP Workload Identity Federation의 단기 자격 증명으로 교환합니다. 장기 서비스 계정 키는 필요하지 않습니다. 설정값 예시는 `.env.example`에 있습니다.
 
 ## Vercel Docker 배포
 

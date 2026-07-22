@@ -115,6 +115,9 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT / "web"), **kwargs)
 
+    def vercel_oidc_token(self) -> str | None:
+        return self.headers.get("x-vercel-oidc-token") or os.environ.get("VERCEL_OIDC_TOKEN")
+
     def do_GET(self):
         if self.path == "/healthz":
             body = json.dumps({"ok": True, "scoreBackend": os.environ.get("SCORE_BACKEND", "sqlite")}).encode()
@@ -143,7 +146,18 @@ class Handler(SimpleHTTPRequestHandler):
                 limit = min(max(int(query.get("limit", ["10"])[0]), 1), 100)
             except ValueError:
                 limit = 10
-            rows = SCORE_STORE.leaderboard(limit)
+            try:
+                rows = SCORE_STORE.leaderboard(limit, self.vercel_oidc_token())
+            except Exception as error:
+                self.log_error("leaderboard backend error: %s", error)
+                body = json.dumps({"ok": False, "error": "score backend unavailable"}).encode()
+                self.send_response(503)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             body = json.dumps(
                 [{"rank": i + 1, **row} for i, row in enumerate(rows)], ensure_ascii=False
             ).encode()
@@ -165,12 +179,18 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("invalid request size")
             payload = validate_score(json.loads(self.rfile.read(length)))
             grade = grade_for(payload["finalBankroll"], payload["wins"], payload["rounds"])
-            record_id = SCORE_STORE.add_score({**payload, "grade": grade})
+            record_id = SCORE_STORE.add_score(
+                {**payload, "grade": grade}, self.vercel_oidc_token()
+            )
             body = json.dumps({"ok": True, "id": record_id, "grade": grade}).encode()
             self.send_response(201)
         except (ValueError, json.JSONDecodeError) as error:
             body = json.dumps({"ok": False, "error": str(error)}).encode()
             self.send_response(400)
+        except Exception as error:
+            self.log_error("score backend error: %s", error)
+            body = json.dumps({"ok": False, "error": "score backend unavailable"}).encode()
+            self.send_response(503)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
