@@ -19,6 +19,55 @@ SYMBOLS = {"sp500": "^GSPC", "kospi": "^KS11"}
 SCORE_STORE = create_score_store(CACHE)
 
 
+def read_request_body(stream, headers, max_bytes: int = 4_096) -> bytes:
+    content_length = headers.get("Content-Length")
+    if content_length is not None:
+        try:
+            length = int(content_length)
+        except ValueError as error:
+            raise ValueError("invalid request size") from error
+        if not 0 < length <= max_bytes:
+            raise ValueError("invalid request size")
+        body = stream.read(length)
+        if len(body) != length:
+            raise ValueError("incomplete request body")
+        return body
+
+    encodings = {
+        value.strip().lower()
+        for value in headers.get("Transfer-Encoding", "").split(",")
+    }
+    if "chunked" not in encodings:
+        raise ValueError("invalid request size")
+
+    body = bytearray()
+    while True:
+        size_line = stream.readline(128)
+        if not size_line or not size_line.endswith(b"\r\n"):
+            raise ValueError("invalid chunked request")
+        try:
+            chunk_size = int(size_line.split(b";", 1)[0].strip(), 16)
+        except ValueError as error:
+            raise ValueError("invalid chunked request") from error
+        if chunk_size < 0 or len(body) + chunk_size > max_bytes:
+            raise ValueError("invalid request size")
+        if chunk_size == 0:
+            trailer_bytes = 0
+            while True:
+                trailer = stream.readline(8_192)
+                trailer_bytes += len(trailer)
+                if trailer_bytes > 8_192:
+                    raise ValueError("invalid chunked request")
+                if trailer == b"\r\n":
+                    return bytes(body)
+                if not trailer or not trailer.endswith(b"\r\n"):
+                    raise ValueError("invalid chunked request")
+        chunk = stream.read(chunk_size)
+        if len(chunk) != chunk_size or stream.read(2) != b"\r\n":
+            raise ValueError("invalid chunked request")
+        body.extend(chunk)
+
+
 def validate_score(payload: dict) -> dict:
     nickname = str(payload.get("nickname", "")).strip()
     if not 2 <= len(nickname) <= 12 or not all(ch.isalnum() or ch in "_-" for ch in nickname):
@@ -174,10 +223,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 4_096:
-                raise ValueError("invalid request size")
-            payload = validate_score(json.loads(self.rfile.read(length)))
+            payload = validate_score(json.loads(read_request_body(self.rfile, self.headers)))
             grade = grade_for(payload["finalBankroll"], payload["wins"], payload["rounds"])
             record_id = SCORE_STORE.add_score(
                 {**payload, "grade": grade}, self.vercel_oidc_token()
