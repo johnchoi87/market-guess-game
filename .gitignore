@@ -1,0 +1,7 @@
+data/scores.db
+data/scores.db-shm
+data/scores.db-wal
+__pycache__/
+.env
+.env.local
+*service-account*.json

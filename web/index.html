@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Market Guess</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="start-screen" class="start-screen" aria-labelledby="start-title">
+    <form id="start-form" class="start-card">
+      <span class="eyebrow">BLIND MARKET CHALLENGE</span>
+      <h2 id="start-title">READY<br>TO TRADE?</h2>
+      <label for="nickname">PLAYER NAME</label>
+      <div class="nickname-row">
+        <input id="nickname" name="nickname" type="text" minlength="2" maxlength="12" autocomplete="nickname" placeholder="2~12자 닉네임" required>
+        <button id="random-nickname" class="random-nickname" type="button" aria-label="무작위 닉네임 다시 만들기" title="다른 닉네임 만들기">↻</button>
+      </div>
+      <small id="nickname-error" class="form-error" aria-live="polite"></small>
+      <button id="start-game" type="submit" disabled>데이터 준비 중…</button>
+      <button id="view-leaderboard" class="secondary-button" type="button">TOP 10 순위표</button>
+      <p>10라운드 · 시작 자금 ₩10,000,000</p>
+    </form>
+  </section>
+  <section id="leaderboard-screen" class="leaderboard-screen" aria-labelledby="leaderboard-title" hidden>
+    <div class="leaderboard-card">
+      <div class="leaderboard-title-row"><div><span class="eyebrow">GLOBAL RANKING</span><h2 id="leaderboard-title">TOP 10</h2></div><button id="close-leaderboard" type="button" aria-label="순위표 닫기">×</button></div>
+      <div id="leaderboard-content" class="leaderboard-content"><p>순위를 불러오는 중…</p></div>
+      <button id="refresh-leaderboard" class="secondary-button" type="button">↻ 새로고침</button>
+    </div>
+  </section>
+  <main>
+    <header>
+      <div><span class="eyebrow" id="player-label">BLIND MARKET CHALLENGE</span><h1>MARKET<br>GUESS</h1></div>
+      <div class="score"><span>BANKROLL</span><strong id="bankroll">₩10,000,000</strong><small id="score">RECORD 0 / 0</small><small id="streak">STREAK 0 · 0 PTS</small></div>
+    </header>
+
+    <section class="panel">
+      <div class="round-info"><span id="round-label">ROUND 1 / 10</span><span id="market-label">MARKET HIDDEN</span><span>60D VIEW · 5D BET</span></div>
+      <div class="indicator-bar" aria-label="차트 보조지표 선택">
+        <strong>OVERLAYS</strong>
+        <label><input id="ma" type="checkbox" checked> MA20 / MA60</label>
+        <span class="overlay-legend"><i class="ma20-line"></i>20일선 <i class="ma60-line"></i>60일선</span>
+        <label><input id="bollinger" type="checkbox"> BOLLINGER</label>
+      </div>
+      <div id="loading" class="loading">시장 데이터를 준비하고 있습니다…</div>
+      <canvas id="chart" width="1100" height="520" aria-label="과거 60거래일 캔들 차트"></canvas>
+      <div class="volume-head"><strong>VOLUME</strong><span>거래량 · 막대 색은 해당 일의 상승/하락</span></div>
+      <canvas id="volume-chart" width="1100" height="150" aria-label="과거 60거래일 거래량 차트"></canvas>
+      <nav class="study-tabs" aria-label="하단 보조지표">
+        <button class="study-tab active" data-study="rsi">RSI <em id="rsi-value">—</em></button>
+        <button class="study-tab" data-study="macd">MACD <em id="macd-value">—</em></button>
+        <button class="study-tab" data-study="atr">ATR <em id="atr-value">—</em></button>
+        <button class="study-tab" data-study="adx">ADX <em id="adx-value">—</em></button>
+        <span class="tab-help" tabindex="0">?<span class="tooltip"><strong>RSI</strong> 70 이상 과매수, 30 이하 과매도<br><strong>MACD</strong> 단기·장기 추세 모멘텀<br><strong>ATR</strong> 방향과 무관한 평균 변동폭<br><strong>ADX</strong> 25 이상 강한 추세, +DI/−DI로 우세 방향 확인</span></span>
+      </nav>
+      <div id="rsi-panel" class="study-panel"><div class="study-head"><strong>RSI 14</strong><span>70 과매수 · 30 과매도</span></div><canvas id="rsi-chart" width="1100" height="170"></canvas></div>
+      <div id="macd-panel" class="study-panel" hidden><div class="study-head"><strong>MACD 12·26·9</strong><span>MACD · SIGNAL · HISTOGRAM</span></div><canvas id="macd-chart" width="1100" height="190"></canvas></div>
+      <div id="atr-panel" class="study-panel" hidden><div class="study-head"><strong>ATR 14</strong><span>평균 변동폭</span></div><canvas id="atr-chart" width="1100" height="170"></canvas></div>
+      <div id="adx-panel" class="study-panel" hidden><div class="study-head"><strong>ADX 14</strong><span class="line-legend"><i class="legend-adx"></i>ADX 추세 강도 <i class="legend-plus"></i>+DI 상승 우세 <i class="legend-minus"></i>−DI 하락 우세</span></div><canvas id="adx-chart" width="1100" height="190"></canvas></div>
+      <div id="result" class="result" hidden>
+        <div id="result-content"></div>
+        <button id="next" class="next" type="button">다음 라운드 →</button>
+      </div>
+    </section>
+
+    <section class="allocation" aria-label="투자 비중 선택">
+      <span>POSITION SIZE</span>
+      <button class="allocation-btn" data-allocation="0.25">25%<small>신중</small></button>
+      <button class="allocation-btn active" data-allocation="0.5">50%<small>보통</small></button>
+      <button class="allocation-btn" data-allocation="1">100%<small>확신</small></button>
+      <strong id="stake">₩5,000,000 투자</strong>
+    </section>
+    <section class="controls">
+      <button id="short" class="short" disabled><span>▼</span> SHORT<small>하락에 베팅</small></button>
+      <div class="instruction" id="instruction">차트만 보고<br>5거래일 뒤를 예측하세요</div>
+      <button id="long" class="long" disabled><span>▲</span> LONG<small>상승에 베팅</small></button>
+    </section>
+    <footer>과거 성과는 미래 수익을 보장하지 않습니다 · 교육용 게임</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
